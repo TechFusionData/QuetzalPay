@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QuetzalPay — Accept USDC Payments in Guatemala</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        :root {
+            --primary: #4F46E5;
+            --primary-dark: #3730A3;
+            --accent: #10B981;
+            --bg: #F8FAFC;
+            --card: #FFFFFF;
+            --text: #1E293B;
+            --text-light: #64748B;
+            --border: #E2E8F0;
+            --success: #059669;
+            --warning: #D97706;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+        }
+
+        /* Navigation */
+        .nav {
+            background: var(--card);
+            border-bottom: 1px solid var(--border);
+            padding: 0.75rem 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        .nav-brand {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--primary);
+            text-decoration: none;
+        }
+        .nav-brand svg { width: 28px; height: 28px; }
+        .nav-badge {
+            font-size: 0.65rem;
+            background: var(--accent);
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-weight: 600;
+        }
+        .nav-network {
+            font-size: 0.75rem;
+            color: var(--warning);
+            background: #FEF3C7;
+            padding: 4px 10px;
+            border-radius: 8px;
+            font-weight: 600;
+        }
+
+        /* Main Layout */
+        .container { max-width: 480px; margin: 0 auto; padding: 1.5rem; }
+
+        /* Screens */
+        .screen { display: none; }
+        .screen.active { display: block; }
+
+        /* Cards */
+        .card {
+            background: var(--card);
+            border-radius: 16px;
+            padding: 1.5rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+            border: 1px solid var(--border);
+            margin-bottom: 1rem;
+        }
+        .card-header {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-light);
+            margin-bottom: 1rem;
+            font-weight: 600;
+        }
+
+        /* Amount Input */
+        .amount-group { text-align: center; padding: 1rem 0; }
+        .currency-label {
+            font-size: 0.85rem;
+            color: var(--text-light);
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+        }
+        .amount-row {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+        .currency-prefix {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: var(--text-light);
+        }
+        .amount-input {
+            font-size: 3rem;
+            font-weight: 700;
+            border: none;
+            outline: none;
+            text-align: center;
+            width: 200px;
+            background: transparent;
+            color: var(--text);
+        }
+        .amount-input::placeholder { color: #CBD5E1; }
+
+        /* Conversion Display */
+        .conversion {
+            text-align: center;
+            padding: 0.75rem;
+            background: #F1F5F9;
+            border-radius: 10px;
+            margin-top: 0.75rem;
+        }
+        .conversion-arrow { color: var(--text-light); font-size: 0.9rem; margin-bottom: 0.25rem; }
+        .conversion-amount {
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: var(--primary);
+        }
+        .conversion-rate {
+            font-size: 0.75rem;
+            color: var(--text-light);
+            margin-top: 0.25rem;
+        }
+
+        /* Buttons */
+        .btn {
+            width: 100%;
+            padding: 1rem;
+            border: none;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+        .btn-primary:hover { background: var(--primary-dark); }
+        .btn-primary:disabled {
+            background: #94A3B8;
+            cursor: not-allowed;
+        }
+        .btn-secondary {
+            background: transparent;
+            color: var(--primary);
+            border: 2px solid var(--primary);
+        }
+        .btn-secondary:hover { background: #EEF2FF; }
+        .btn-success {
+            background: var(--success);
+            color: white;
+        }
+
+        /* QR Screen */
+        .qr-container {
+            text-align: center;
+            padding: 1.5rem 0;
+        }
+        .qr-wrapper {
+            display: inline-block;
+            padding: 1rem;
+            background: white;
+            border-radius: 16px;
+            border: 2px solid var(--border);
+        }
+        .qr-wrapper canvas, .qr-wrapper img { border-radius: 8px; }
+        .qr-amount-display {
+            margin-top: 1rem;
+            font-size: 2rem;
+            font-weight: 800;
+            color: var(--text);
+        }
+        .qr-amount-sub {
+            font-size: 0.9rem;
+            color: var(--text-light);
+            margin-top: 0.25rem;
+        }
+        .qr-waiting {
+            margin-top: 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            color: var(--text-light);
+            font-size: 0.9rem;
+        }
+        .spinner {
+            width: 18px;
+            height: 18px;
+            border: 2px solid var(--border);
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Success Screen */
+        .success-icon {
+            width: 80px;
+            height: 80px;
+            background: #D1FAE5;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 1rem;
+        }
+        .success-icon svg { width: 40px; height: 40px; color: var(--success); }
+        .success-title {
+            text-align: center;
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: 0.25rem;
+        }
+        .success-subtitle {
+            text-align: center;
+            color: var(--text-light);
+            margin-bottom: 1.5rem;
+        }
+        .receipt-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 0.75rem 0;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.9rem;
+        }
+        .receipt-row:last-child { border-bottom: none; }
+        .receipt-label { color: var(--text-light); }
+        .receipt-value { font-weight: 600; }
+
+        /* Transaction History */
+        .tx-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.75rem 0;
+            border-bottom: 1px solid var(--border);
+        }
+        .tx-item:last-child { border-bottom: none; }
+        .tx-left { display: flex; flex-direction: column; gap: 0.15rem; }
+        .tx-amount { font-weight: 600; font-size: 0.95rem; }
+        .tx-time { font-size: 0.75rem; color: var(--text-light); }
+        .tx-status {
+            font-size: 0.7rem;
+            padding: 3px 8px;
+            border-radius: 8px;
+            font-weight: 600;
+        }
+        .tx-status.confirmed { background: #D1FAE5; color: var(--success); }
+        .tx-status.pending { background: #FEF3C7; color: var(--warning); }
+
+        /* Stats Bar */
+        .stats-bar {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+        .stat-item {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 0.75rem;
+            text-align: center;
+        }
+        .stat-value {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--primary);
+        }
+        .stat-label {
+            font-size: 0.65rem;
+            color: var(--text-light);
+            margin-top: 0.15rem;
+            text-transform: uppercase;
+        }
+
+        /* Description/memo input */
+        .memo-input {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            font-size: 0.9rem;
+            margin-top: 0.75rem;
+            outline: none;
+            font-family: inherit;
+        }
+        .memo-input:focus { border-color: var(--primary); }
+
+        /* Footer */
+        .footer {
+            text-align: center;
+            padding: 2rem 0 1rem;
+            font-size: 0.75rem;
+            color: var(--text-light);
+        }
+        .footer a { color: var(--primary); text-decoration: none; }
+
+        /* Responsive */
+        @media (max-width: 400px) {
+            .amount-input { font-size: 2.2rem; width: 150px; }
+            .container { padding: 1rem; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- Navigation -->
+<nav class="nav">
+    <a href="#" class="nav-brand" onclick="showScreen('merchant')">
+        <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="16" cy="16" r="15" fill="#4F46E5" stroke="#3730A3" stroke-width="1"/>
+            <text x="16" y="21" text-anchor="middle" fill="white" font-size="16" font-weight="bold" font-family="Arial">Q</text>
+        </svg>
+        QuetzalPay
+        <span class="nav-badge">BETA</span>
+    </a>
+    <span class="nav-network">Devnet</span>
+</nav>
+
+<div class="container">
+
+    <!-- SCREEN: Merchant Dashboard -->
+    <div id="screen-merchant" class="screen active">
+        <div class="stats-bar">
+            <div class="stat-item">
+                <div class="stat-value" id="stat-today">Q 0</div>
+                <div class="stat-label">Today</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="stat-txns">0</div>
+                <div class="stat-label">Payments</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="stat-total">Q 0</div>
+                <div class="stat-label">Total</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">New Payment</div>
+            <div class="amount-group">
+                <div class="currency-label">Amount in Quetzales (GTQ)</div>
+                <div class="amount-row">
+                    <span class="currency-prefix">Q</span>
+                    <input type="number" class="amount-input" id="gtq-amount"
+                           placeholder="0.00" step="0.01" min="0"
+                           oninput="updateConversion()">
+                </div>
+                <div class="conversion" id="conversion-display" style="display:none;">
+                    <div class="conversion-arrow">↓ Customer pays</div>
+                    <div class="conversion-amount" id="usdc-display">0.00 USDC</div>
+                    <div class="conversion-rate" id="rate-display">1 USDC = Q 7.75</div>
+                </div>
+            </div>
+            <input type="text" class="memo-input" id="payment-memo"
+                   placeholder="Description (optional) — e.g. Coffee + pastry">
+            <br><br>
+            <button class="btn btn-primary" id="generate-btn"
+                    onclick="generatePayment()" disabled>
+                Generate QR Payment
+            </button>
+        </div>
+
+        <div class="card" id="history-card">
+            <div class="card-header">Recent Payments</div>
+            <div id="tx-history">
+                <div style="text-align:center; color: var(--text-light); padding: 1rem; font-size: 0.9rem;">
+                    No payments yet — generate your first QR code above
+                </div>
+            </div>
+        </div>
+
+        <div class="footer">
+            Powered by <a href="https://solana.com" target="_blank">Solana</a> &
+            <a href="https://circle.com" target="_blank">USDC</a><br>
+            QuetzalPay v0.1 — Built in Guatemala
+        </div>
+    </div>
+
+    <!-- SCREEN: QR Payment -->
+    <div id="screen-qr" class="screen">
+        <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+                <button class="btn-secondary" style="width:auto; padding:0.5rem 1rem; font-size:0.85rem; border-radius:8px;"
+                        onclick="cancelPayment()">
+                    ← Cancel
+                </button>
+                <span class="nav-badge" style="background: var(--warning);">Awaiting Payment</span>
+            </div>
+
+            <div class="qr-container">
+                <div class="qr-wrapper" id="qr-code"></div>
+                <div class="qr-amount-display" id="qr-usdc-amount"></div>
+                <div class="qr-amount-sub" id="qr-gtq-amount"></div>
+                <div class="qr-amount-sub" id="qr-memo" style="margin-top:0.25rem; font-style:italic;"></div>
+                <div class="qr-waiting">
+                    <div class="spinner"></div>
+                    Waiting for customer to scan and pay...
+                </div>
+            </div>
+
+            <button class="btn btn-success" onclick="simulatePayment()" style="margin-top:0.5rem;">
+                Simulate Payment (Demo)
+            </button>
+            <p style="text-align:center; font-size:0.7rem; color:var(--text-light); margin-top:0.5rem;">
+                In production, this confirms automatically when payment is received on-chain.
+            </p>
+        </div>
+    </div>
+
+    <!-- SCREEN: Success -->
+    <div id="screen-success" class="screen">
+        <div class="card">
+            <div class="success-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M20 6L9 17l-5-5"/>
+                </svg>
+            </div>
+            <div class="success-title">Payment Received!</div>
+            <div class="success-subtitle">Transaction confirmed on Solana</div>
+
+            <div id="receipt-details">
+                <div class="receipt-row">
+                    <span class="receipt-label">Amount (GTQ)</span>
+                    <span class="receipt-value" id="receipt-gtq"></span>
+                </div>
+                <div class="receipt-row">
+                    <span class="receipt-label">Amount (USDC)</span>
+                    <span class="receipt-value" id="receipt-usdc"></span>
+                </div>
+                <div class="receipt-row">
+                    <span class="receipt-label">Network Fee</span>
+                    <span class="receipt-value">~$0.001</span>
+                </div>
+                <div class="receipt-row">
+                    <span class="receipt-label">Transaction</span>
+                    <span class="receipt-value" id="receipt-tx" style="font-size:0.75rem; color:var(--primary);"></span>
+                </div>
+                <div class="receipt-row">
+                    <span class="receipt-label">Time</span>
+                    <span class="receipt-value" id="receipt-time"></span>
+                </div>
+            </div>
+            <br>
+            <button class="btn btn-primary" onclick="newPayment()">New Payment</button>
+            <br><br>
+            <button class="btn btn-secondary" onclick="showScreen('merchant')">Back to Dashboard</button>
+        </div>
+    </div>
+
+</div>
+
+<script>
+// ─── State ───
+const DEVNET_MERCHANT_WALLET = 'DemoMerchant1111111111111111111111111111111';
+const USDC_MINT_DEVNET = '4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU';
+
+let exchangeRate = 7.75; // GTQ per 1 USDC (approximate)
+let currentPayment = null;
+let transactions = [];
+
+// ─── Exchange Rate ───
+async function fetchExchangeRate() {
+    try {
+        // In production, use a reliable FX API. For demo, use approximate rate.
+        // Guatemala Quetzal to USD is roughly 7.70-7.80
+        // USDC ≈ 1 USD, so GTQ/USDC ≈ 7.75
+        const resp = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=usd-coin&vs_currencies=gtq');
+        if (resp.ok) {
+            const data = await resp.json();
+            if (data['usd-coin'] && data['usd-coin'].gtq) {
+                exchangeRate = data['usd-coin'].gtq;
+            }
+        }
+    } catch (e) {
+        console.log('Using default exchange rate:', exchangeRate);
+    }
+    document.getElementById('rate-display').textContent = `1 USDC = Q ${exchangeRate.toFixed(2)}`;
+}
+
+// ─── Conversion ───
+function updateConversion() {
+    const gtqInput = document.getElementById('gtq-amount');
+    const convDisplay = document.getElementById('conversion-display');
+    const usdcDisplay = document.getElementById('usdc-display');
+    const btn = document.getElementById('generate-btn');
+    const amount = parseFloat(gtqInput.value);
+
+    if (amount > 0) {
+        const usdc = (amount / exchangeRate).toFixed(2);
+        usdcDisplay.textContent = `${usdc} USDC`;
+        convDisplay.style.display = 'block';
+        btn.disabled = false;
+    } else {
+        convDisplay.style.display = 'none';
+        btn.disabled = true;
+    }
+}
+
+// ─── Generate Payment QR ───
+function generatePayment() {
+    const gtqAmount = parseFloat(document.getElementById('gtq-amount').value);
+    const memo = document.getElementById('payment-memo').value.trim();
+    const usdcAmount = (gtqAmount / exchangeRate).toFixed(2);
+
+    // Build Solana Pay URL
+    // Format: solana:<recipient>?amount=<amount>&spl-token=<token>&label=<label>&message=<message>
+    const payUrl = `solana:${DEVNET_MERCHANT_WALLET}?amount=${usdcAmount}&spl-token=${USDC_MINT_DEVNET}&label=QuetzalPay&message=${encodeURIComponent(memo || 'Payment via QuetzalPay')}`;
+
+    currentPayment = {
+        gtq: gtqAmount,
+        usdc: parseFloat(usdcAmount),
+        memo: memo,
+        payUrl: payUrl,
+        timestamp: new Date()
+    };
+
+    // Generate QR
+    const qrContainer = document.getElementById('qr-code');
+    qrContainer.innerHTML = '';
+    new QRCode(qrContainer, {
+        text: payUrl,
+        width: 220,
+        height: 220,
+        colorDark: '#1E293B',
+        colorLight: '#FFFFFF',
+        correctLevel: QRCode.CorrectLevel.M
+    });
+
+    document.getElementById('qr-usdc-amount').textContent = `${usdcAmount} USDC`;
+    document.getElementById('qr-gtq-amount').textContent = `Q ${gtqAmount.toFixed(2)} GTQ`;
+    document.getElementById('qr-memo').textContent = memo || '';
+
+    showScreen('qr');
+}
+
+// ─── Simulate Payment (Demo Mode) ───
+function simulatePayment() {
+    if (!currentPayment) return;
+
+    // Generate fake tx hash for demo
+    const txHash = 'Demo' + Math.random().toString(36).substring(2, 10) + '...' +
+                   Math.random().toString(36).substring(2, 6);
+
+    const tx = {
+        gtq: currentPayment.gtq,
+        usdc: currentPayment.usdc,
+        memo: currentPayment.memo,
+        txHash: txHash,
+        time: new Date(),
+        status: 'confirmed'
+    };
+    transactions.unshift(tx);
+
+    // Update receipt
+    document.getElementById('receipt-gtq').textContent = `Q ${tx.gtq.toFixed(2)}`;
+    document.getElementById('receipt-usdc').textContent = `${tx.usdc.toFixed(2)} USDC`;
+    document.getElementById('receipt-tx').textContent = txHash;
+    document.getElementById('receipt-time').textContent = tx.time.toLocaleTimeString();
+
+    updateDashboard();
+    showScreen('success');
+}
+
+// ─── Dashboard Updates ───
+function updateDashboard() {
+    const today = new Date().toDateString();
+    let todayTotal = 0;
+    let allTotal = 0;
+
+    transactions.forEach(tx => {
+        allTotal += tx.gtq;
+        if (tx.time.toDateString() === today) todayTotal += tx.gtq;
+    });
+
+    document.getElementById('stat-today').textContent = `Q ${todayTotal.toFixed(0)}`;
+    document.getElementById('stat-txns').textContent = transactions.length;
+    document.getElementById('stat-total').textContent = `Q ${allTotal.toFixed(0)}`;
+
+    // Update transaction list
+    const historyEl = document.getElementById('tx-history');
+    if (transactions.length === 0) {
+        historyEl.innerHTML = '<div style="text-align:center; color: var(--text-light); padding: 1rem; font-size: 0.9rem;">No payments yet</div>';
+        return;
+    }
+
+    historyEl.innerHTML = transactions.slice(0, 10).map(tx => `
+        <div class="tx-item">
+            <div class="tx-left">
+                <span class="tx-amount">Q ${tx.gtq.toFixed(2)} → ${tx.usdc.toFixed(2)} USDC</span>
+                <span class="tx-time">${tx.memo || 'Payment'} · ${tx.time.toLocaleTimeString()}</span>
+            </div>
+            <span class="tx-status ${tx.status}">${tx.status}</span>
+        </div>
+    `).join('');
+}
+
+// ─── Navigation ───
+function showScreen(name) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById('screen-' + name).classList.add('active');
+    if (name === 'merchant') updateDashboard();
+}
+
+function cancelPayment() {
+    currentPayment = null;
+    showScreen('merchant');
+}
+
+function newPayment() {
+    document.getElementById('gtq-amount').value = '';
+    document.getElementById('payment-memo').value = '';
+    document.getElementById('conversion-display').style.display = 'none';
+    document.getElementById('generate-btn').disabled = true;
+    currentPayment = null;
+    showScreen('merchant');
+}
+
+// ─── Init ───
+fetchExchangeRate();
+</script>
+
+</body>
+</html>
